@@ -36,7 +36,7 @@ footer{background:#0b1830;border-top:4px solid #c9a24a;color:#fff}footer h2{colo
 @media(max-width:680px){header>svg g{display:none}.b{padding-inline:10px;font-size:18px}.cp{padding:10px 10px 10px 12px}.cp b{flex-basis:120px;font-size:16px}.cp button{padding:0 12px}header .w,.two,.qa{grid-template-columns:minmax(0,1fr)}.b{max-width:none}ol>li{grid-template-columns:40px minmax(0,1fr);gap:12px}ol>li::before{width:38px;height:38px;font-size:19px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 li p+p{margin-top:10px}
-.k{width:100%}.s{font-weight:700;margin-top:12px!important}.s:empty{display:none}
+.k{width:100%}.hand{margin-top:10px;max-width:420px;font-size:15px}.hand summary{padding:9px 0;cursor:pointer;text-decoration:underline}.hand textarea{width:100%;margin-top:10px;padding:10px;border:2px solid #c9a24a;border-radius:8px;background:#fff;color:#17233b;font:16px/1.5 sans-serif}.s{font-weight:700;margin-top:12px!important}.s:empty{display:none}
 </style></head><body>
 <header>
 <svg viewBox="0 0 1080 640" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g fill="#e3c477"><circle cx="90" cy="70" r="4"/><circle cx="260" cy="40" r="3"/><circle cx="420" cy="96" r="5"/><circle cx="540" cy="36" r="3"/><circle cx="640" cy="120" r="4"/><circle cx="770" cy="50" r="5"/><circle cx="890" cy="110" r="3"/><circle cx="980" cy="44" r="4"/><circle cx="1040" cy="170" r="3"/></g><path d="M0 520Q160 400 300 470T560 400Q700 330 830 420T1080 400V640H0Z" fill="#1d3560"/><path d="M0 580Q200 470 420 550T800 500Q940 470 1080 540V640H0Z" fill="#0d1c38"/></svg>
@@ -76,17 +76,33 @@ const ready=(async()=>{
     if(s.startsWith('# 最初に行うこと'))text=s;
   }catch(e){}
 })();
-function oldCopy(s){
-  const a=document.createElement('textarea');a.value=s;a.readOnly=true;a.style.cssText='position:fixed;top:0;left:0;opacity:0;font-size:16px';
-  document.body.append(a);a.focus({preventScroll:true});a.select();a.setSelectionRange(0,s.length);
-  let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();return ok;
+const NG='このリンクではコピーできません。講師から届いた、最後に「#k=」と文字が続くリンクを開いてください。';
+// iPhoneはタップした瞬間しかコピーを許さないので、待たずにその場でコピーする
+function copyNow(s){
+  const a=document.createElement('textarea');a.value=s;a.readOnly=true;a.style.cssText='position:fixed;top:0;left:0;width:1px;height:1px;opacity:.01;font-size:16px';
+  let hit=false;const h=e=>{e.clipboardData.setData('text/plain',s);e.preventDefault();hit=true};
+  document.body.append(a);document.addEventListener('copy',h,true);
+  let ok=false;try{a.focus({preventScroll:true});a.select();a.setSelectionRange(0,s.length);ok=document.execCommand('copy')}catch(e){}
+  document.removeEventListener('copy',h,true);a.remove();return ok&&hit;
 }
-document.querySelectorAll('.k').forEach(b=>b.addEventListener('click',async()=>{
+ready.then(()=>{if(!text)document.querySelectorAll('.k').forEach(b=>b.nextElementSibling.textContent=NG)});
+document.querySelectorAll('.k').forEach(b=>b.addEventListener('click',()=>{
   const p=b.nextElementSibling;
-  if(!text){p.textContent='受講生用のリンクから開き直してください。届いたリンクを、最後まで全部開く必要があります。';return}
-  let ok=false;
-  try{await navigator.clipboard.writeText(text);ok=true}catch(e){ok=oldCopy(text)}
-  p.textContent=ok?'コピーしました。ChatGPTの新しいチャットに貼り付けて送ってください。':'コピーできませんでした。「ブラウザで開く」を選んで、もう一度押してください。';
+  if(!text){p.textContent=NG;return}
+  const done=ok=>{
+    p.textContent=ok?'コピーしました。ChatGPTの新しいチャットに貼り付けて送ってください。':'自動でコピーできませんでした。下の枠からコピーしてください。';
+    let m=p.nextElementSibling;
+    if(!m||!m.matches('.hand')){
+      m=document.createElement('details');m.className='hand';
+      m.innerHTML='<summary>貼り付けても出てこないときは</summary><p>下の枠の文章を長押しして「すべてを選択」、続けて「コピー」を押してください。</p><textarea readonly rows="5" aria-label="鑑定AIの文章"></textarea>';
+      m.querySelector('textarea').value=text;p.after(m);
+    }
+    if(!ok)m.open=true;
+  };
+  let w=null;
+  if(copyNow(text))return done(true);
+  try{w=navigator.clipboard.writeText(text)}catch(e){}
+  if(w)w.then(()=>done(true),()=>done(false));else done(false);
 }));
 document.querySelector('a[href="#steps"]').addEventListener('click',e=>{e.preventDefault();document.getElementById('steps').scrollIntoView()});
 </script>
